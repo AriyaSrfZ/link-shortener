@@ -203,3 +203,78 @@ def test_admin_can_manage_customers(client):
     # toggle by scanning - simplest is to check the page renders the
     # disable button, which confirms the route and template work end to end.
     assert "Disable" in r.text
+
+
+def test_admin_toggle_active_and_delete_customer(client):
+    signup(client, "cust_manage1")
+    client.get("/logout")
+
+    with TestSessionLocal() as db:
+        user = db.query(User).filter(User.username == "cust_manage1").first()
+        user_id = user.id
+
+    client.post("/login", data={"username": "admin_mt", "password": "adminpass"}, follow_redirects=False)
+
+    # Disable user
+    r = client.post(f"/dashboard/admin/users/{user_id}/toggle-active", follow_redirects=False)
+    assert r.status_code == 303
+    with TestSessionLocal() as db:
+        user = db.query(User).filter(User.id == user_id).first()
+        assert user.is_active is False
+
+    # Disabled user cannot login
+    client.get("/logout")
+    r_login = client.post("/login", data={"username": "cust_manage1", "password": "password123"}, follow_redirects=False)
+    assert r_login.status_code == 401
+
+    # Re-enable user
+    client.post("/login", data={"username": "admin_mt", "password": "adminpass"}, follow_redirects=False)
+    r = client.post(f"/dashboard/admin/users/{user_id}/toggle-active", follow_redirects=False)
+    assert r.status_code == 303
+    with TestSessionLocal() as db:
+        user = db.query(User).filter(User.id == user_id).first()
+        assert user.is_active is True
+
+    # Delete user
+    r = client.post(f"/dashboard/admin/users/{user_id}/delete", follow_redirects=False)
+    assert r.status_code == 303
+    with TestSessionLocal() as db:
+        user = db.query(User).filter(User.id == user_id).first()
+        assert user is None
+
+
+def test_customer_cannot_delete_other_customer_link_via_ui(client):
+    signup(client, "cust_owner")
+    r = client.post(
+        "/dashboard/new",
+        data={
+            "long_url": "https://example.com/owner",
+            "utm_source": "src", "utm_medium": "med", "utm_campaign": "cmp",
+            "utm_term": "", "utm_content": "", "custom_code": "own1",
+        },
+        follow_redirects=False,
+    )
+    link_id = int(r.headers["location"].rstrip("/").split("/")[-1])
+    client.get("/logout")
+
+    # Attacker tries to delete owner's link via UI delete route
+    signup(client, "cust_attacker")
+    r = client.post(f"/dashboard/{link_id}/delete", follow_redirects=False)
+    assert r.status_code == 303
+
+    # Verify link still exists
+    from app.models import Link
+    with TestSessionLocal() as db:
+        link = db.query(Link).filter(Link.id == link_id).first()
+        assert link is not None
+
+    client.get("/logout")
+
+    # Owner can delete their own link
+    client.post("/login", data={"username": "cust_owner", "password": "password123"}, follow_redirects=False)
+    r = client.post(f"/dashboard/{link_id}/delete", follow_redirects=False)
+    assert r.status_code == 303
+
+    with TestSessionLocal() as db:
+        link = db.query(Link).filter(Link.id == link_id).first()
+        assert link is None
