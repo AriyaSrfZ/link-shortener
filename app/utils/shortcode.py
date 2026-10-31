@@ -21,7 +21,9 @@ def is_valid_custom_code(code: str) -> bool:
     return bool(CUSTOM_CODE_PATTERN.match(code))
 
 
-RESERVED_CODES = {"api", "dashboard", "login", "logout", "static", "health", "new"}
+RESERVED_CODES = {
+    "api", "dashboard", "login", "logout", "signup", "preview", "static", "health", "new", "docs", "redoc"
+}
 
 
 def is_reserved(code: str) -> bool:

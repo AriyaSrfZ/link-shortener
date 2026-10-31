@@ -220,6 +220,22 @@ def test_create_link_custom_code_invalid_chars(logged_in_client):
         assert r.status_code in (400, 422), f"Expected rejection for '{bad_code}', got {r.status_code}"
 
 
+def test_create_link_reserved_code_rejected(logged_in_client):
+    for reserved in ["login", "dashboard", "api", "signup", "preview", "docs", "redoc"]:
+        r = logged_in_client.post(
+            "/api/links",
+            json={
+                "long_url": "https://example.com",
+                "utm_source": "test",
+                "utm_medium": "test",
+                "utm_campaign": "test",
+                "custom_code": reserved,
+            },
+        )
+        assert r.status_code == 400
+        assert "reserved" in r.text
+
+
 def test_link_clicks_pagination(logged_in_client, client):
     create_resp = logged_in_client.post(
         "/api/links",

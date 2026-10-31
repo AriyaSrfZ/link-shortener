@@ -89,3 +89,12 @@ def test_clicks_per_day_includes_zero_days(db_session):
     today = datetime.now(timezone.utc).date().isoformat()
     today_row = next(r for r in result if r["day"] == today)
     assert today_row["count"] == 3
+
+
+def test_migration_column_exists(db_session):
+    session, _ = db_session
+    from scripts.migrate_multi_tenant import column_exists
+    conn = session.connection()
+    assert column_exists(conn, "links", "short_code") is True
+    assert column_exists(conn, "links", "nonexistent_column_xyz") is False
+    assert column_exists(conn, "nonexistent_table_xyz", "any_col") is False

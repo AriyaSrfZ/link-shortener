@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from sqlalchemy import text
+from sqlalchemy import text, inspect
 from passlib.context import CryptContext
 
 from app.database import Base, engine, SessionLocal
@@ -32,8 +32,10 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def column_exists(conn, table: str, column: str) -> bool:
-    result = conn.execute(text(f"PRAGMA table_info({table})"))
-    return any(row[1] == column for row in result)
+    inspector = inspect(conn)
+    if inspector.has_table(table):
+        return any(c["name"] == column for c in inspector.get_columns(table))
+    return False
 
 
 def main():

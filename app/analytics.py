@@ -39,7 +39,10 @@ def clicks_per_day(
         link_id=link_id, owner_id=owner_id,
     ).filter(Click.clicked_at >= since)
 
-    rows = {r.day: r.count for r in query.group_by("day").all()}
+    rows = {
+        (r.day.isoformat() if hasattr(r.day, "isoformat") else str(r.day)): r.count
+        for r in query.group_by(func.date(Click.clicked_at)).all()
+    }
 
     result = []
     for i in range(days):
